@@ -1,0 +1,107 @@
+{
+  "apiVersion": 1,
+  "id": "fleet",
+  "version": 1,
+  "name": "Fleet status",
+  "description": "A bounded snapshot of the measured screen fleet, with the most actionable screens first.",
+  "category": "Structured",
+  "icon": "table",
+  "configurationSchema": {
+    "fields": [
+      {
+        "key": "records",
+        "label": "Fleet status",
+        "control": "repeating_group",
+        "maximumItems": 12,
+        "itemFields": [
+          {
+            "key": "screen",
+            "label": "Screen",
+            "control": "text",
+            "required": true,
+            "minLength": 1,
+            "maxLength": 80,
+            "default": "—"
+          },
+          {
+            "key": "reachability",
+            "label": "Reachability",
+            "control": "text",
+            "required": true,
+            "minLength": 1,
+            "maxLength": 60,
+            "default": "—"
+          },
+          {
+            "key": "health",
+            "label": "Playback health",
+            "control": "text",
+            "required": true,
+            "minLength": 1,
+            "maxLength": 120,
+            "default": "—"
+          },
+          {
+            "key": "presentation",
+            "label": "Presentation",
+            "control": "text",
+            "required": true,
+            "minLength": 1,
+            "maxLength": 100,
+            "default": "—"
+          },
+          {
+            "key": "contact",
+            "label": "Last contact (UTC)",
+            "control": "text",
+            "required": true,
+            "minLength": 1,
+            "maxLength": 40,
+            "default": "—"
+          }
+        ]
+      }
+    ]
+  },
+  "defaultConfiguration": {
+    "records": []
+  },
+  "outputSchema": {
+    "kind": "records",
+    "fields": [
+      {
+        "key": "screen",
+        "label": "Screen",
+        "type": "text",
+        "required": true
+      },
+      {
+        "key": "reachability",
+        "label": "Reachability",
+        "type": "text",
+        "required": true
+      },
+      {
+        "key": "health",
+        "label": "Playback health",
+        "type": "text",
+        "required": true
+      },
+      {
+        "key": "presentation",
+        "label": "Presentation",
+        "type": "text",
+        "required": true
+      },
+      {
+        "key": "contact",
+        "label": "Last contact (UTC)",
+        "type": "text",
+        "required": true
+      }
+    ]
+  },
+  "adapterId": "manual_records",
+  "refreshBehavior": "manual",
+  "deprecation": {}
+}

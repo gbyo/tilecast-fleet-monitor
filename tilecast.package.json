@@ -1,0 +1,48 @@
+{
+  "apiVersion": 5,
+  "packageId": "gbyo.fleet-monitor",
+  "packageVersion": "0.1.0",
+  "name": "Fleet Monitor",
+  "description": "An operations wallboard showing Tilecast fleet reachability, playback health, and current presentations.",
+  "publisher": {
+    "id": "gbyo",
+    "name": "Tilecast"
+  },
+  "repository": "https://github.com/gbyo/tilecast-fleet-monitor",
+  "license": "Apache-2.0",
+  "tilecast": {
+    "version": ">=1.6.0 <2.0.0"
+  },
+  "distribution": {
+    "oci": "ghcr.io/gbyo/tilecast-fleet-monitor"
+  },
+  "contributions": [
+    {
+      "type": "dataSource",
+      "path": "./data-sources/fleet"
+    }
+  ],
+  "runtime": {
+    "module": "./runtime/fleet_monitor.wasm"
+  },
+  "capabilities": {
+    "background": {
+      "jobs": [
+        {
+          "id": "refresh",
+          "intervalMinutes": 5
+        }
+      ]
+    },
+    "services": [
+      {
+        "id": "activity.read",
+        "version": 1
+      },
+      {
+        "id": "managed-presentations.manage",
+        "version": 1
+      }
+    ]
+  }
+}

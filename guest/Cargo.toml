@@ -1,0 +1,21 @@
+[package]
+name = "fleet-monitor"
+version = "0.1.0"
+edition = "2024"
+license = "Apache-2.0"
+publish = false
+description = "Tilecast fleet health operations wallboard"
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+# SDK checkout is pinned by tilecast-sdk.json and scripts/sdk.sh.
+tilecast-package-guest = { path = "../.tilecast-sdk/packages/package-guest-sdk" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+time = { version = "0.3", features = ["formatting", "parsing"] }
+
+[profile.release]
+# Exclude compiler-generated names containing checkout-specific crate hashes.
+strip = "symbols"
