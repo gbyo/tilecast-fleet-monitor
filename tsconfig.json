@@ -1,0 +1,25 @@
+{
+  "compilerOptions": {
+    "target": "es2022",
+    "module": "esnext",
+    "moduleResolution": "bundler",
+    "lib": ["es2022", "dom", "dom.iterable"],
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "noEmit": true,
+    "skipLibCheck": true,
+    "allowImportingTsExtensions": true,
+    "useDefineForClassFields": false,
+    "types": [],
+    "paths": {
+      "@tilecast/widget-kit": ["./.tilecast-sdk/packages/widget-kit/src/index.ts"],
+      "@tilecast/widget-sdk": ["./.tilecast-sdk/packages/widget-sdk/src/index.ts"],
+      "@tilecast/widget-sdk/testing": ["./.tilecast-sdk/packages/widget-sdk/src/testing.ts"],
+      "@tilecast/config-schema": ["./.tilecast-sdk/packages/config-schema/src/index.ts"],
+      "lit": ["./node_modules/lit"],
+      "lit/*": ["./node_modules/lit/*"],
+      "zod": ["./node_modules/zod"]
+    }
+  },
+  "include": ["wallboard"]
+}

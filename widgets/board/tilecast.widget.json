@@ -1,0 +1,39 @@
+{
+  "apiVersion": 1,
+  "id": "board",
+  "version": 1,
+  "name": "Fleet Monitor",
+  "description": "The Fleet Monitor wallboard. Tilecast creates it when the package is installed.",
+  "category": "Information",
+  "icon": "status",
+  "runtime": "native",
+  "configurationSchema": {
+    "fields": [
+      {
+        "key": "dataSourceId",
+        "label": "Fleet status",
+        "control": "data_source",
+        "acceptedDataSourceKinds": ["records"],
+        "default": "",
+        "ui": { "section": "data", "order": 1 }
+      }
+    ]
+  },
+  "defaultConfiguration": { "dataSourceId": "" },
+  "presentationSchemaVersion": 1,
+  "requiredCapabilities": { "layout.surface": 1 },
+  "emptyStateBehavior": "text",
+  "deprecation": { "deprecated": true },
+  "component": {
+    "type": "gbyo.fleet-monitor.board",
+    "version": 1,
+    "tagName": "fleet-monitor-board",
+    "entrypoint": "./runtime/index.ts",
+    "configTemplate": {
+      "dataSourceId": { "$config": "dataSourceId", "default": "" }
+    },
+    "dataSourceFields": ["dataSourceId"],
+    "empty": "render"
+  },
+  "compatibility": { "fallback": "none" }
+}

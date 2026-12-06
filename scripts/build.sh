@@ -1,9 +1,9 @@
 #!/bin/sh
-# Builds the guest, validates the package, and packs its OCI image layout
-# into build/oci. For a reproducible artifact digest, use the same host
+# Builds the guest and the wallboard, validates the package, and packs its
+# OCI image layout into build/oci. For a reproducible artifact digest, use the same host
 # triple as the release workflow (Linux x86-64), sources, pinned toolchain
 # (rust-toolchain.toml), and Cargo.lock.
-# Run scripts/sdk.sh first.
+# Run scripts/sdk.sh and npm ci first.
 set -eu
 cd "$(dirname "$0")/.."
 root="$(pwd)"
@@ -17,6 +17,7 @@ export RUSTFLAGS="--remap-path-prefix=$root=/package --remap-path-prefix=$cargo_
 cargo build --locked --quiet --manifest-path guest/Cargo.toml --target wasm32-unknown-unknown --release
 mkdir -p runtime build
 cp "$CARGO_TARGET_DIR/wasm32-unknown-unknown/release/fleet_monitor.wasm" runtime/
+npm run --silent build
 
 package() {
 	(cd "$sdk/packages/package-sdk/go" && GOWORK=off go run ./cmd/tilecast-package "$@")
