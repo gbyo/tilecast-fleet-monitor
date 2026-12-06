@@ -171,11 +171,13 @@ export function runs(hours: readonly number[], end: number): [number, number][] 
 export const STALE_AFTER_MS = 15 * 60_000;
 
 export function headline(data: BoardData): { lead: string; rest: string } {
-  const { counts, total } = data;
+  const { total } = data;
   if (!data.available) return { lead: "No data", rest: "Tilecast couldn’t read the fleet" };
   if (total === 0) return { lead: "No screens", rest: "Pair a screen to see it here" };
   const noun = total === 1 ? "screen" : "screens";
   if (total > 1 && data.nowPlaying === total) return { lead: `All ${total}`, rest: "screens playing" };
-  if (total > 1 && counts.idle === total) return { lead: `All ${total}`, rest: "screens idle" };
+  // A screen that has not reported is in the same state, but is not known idle.
+  const idle = data.screens.length === total && data.screens.every((screen) => screen.status === "Idle");
+  if (total > 1 && idle) return { lead: `All ${total}`, rest: "screens idle" };
   return { lead: `${data.nowPlaying} of ${total}`, rest: `${noun} playing` };
 }

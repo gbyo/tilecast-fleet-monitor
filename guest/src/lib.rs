@@ -75,14 +75,15 @@ struct Playback {
 type History = Vec<HashMap<String, i64>>;
 
 /// One record. The wallboard reads all of it; wallboard/model.ts has the other
-/// side. A wallboard that 0.1.0 created is a table of `screen`, `health`,
-/// `presentation` and `contact`. Tilecast shows a field that is missing as
+/// side. A wallboard that 0.1.0 created is a table of `screen`, `reachability`,
+/// `health`, `presentation` and `contact`. Tilecast shows a field that is missing as
 /// "<nil>", so every record has every field.
 #[derive(Debug, Default, Serialize, PartialEq, Eq)]
 struct Row {
     kind: &'static str,
     screen: String,
     state: &'static str,
+    reachability: &'static str,
     health: String,
     presentation: String,
     contact: String,
@@ -230,6 +231,11 @@ fn rows(mut screens: Vec<Screen>, complete: bool, history: Option<&History>, che
             kind: "screen",
             screen: if name.is_empty() { "Unnamed screen".into() } else { name },
             state: STATES[state(screen)],
+            reachability: match (screen.online, screen.health_reason.as_str()) {
+                (true, _) => "Online",
+                (false, "never_reported") => "Never reported",
+                (false, _) => "Not reachable",
+            },
             health: status(screen).into(),
             presentation: presentation(screen).map(|name| text(name, 60)).unwrap_or_default(),
             contact: last_contact(screen).map(timestamp).unwrap_or_default(),
@@ -450,6 +456,8 @@ mod tests {
                 ("Office", "idle", "Idle", "Lobby announcement"),
             ]
         );
+        let reachability: Vec<_> = rows[1..].iter().map(|r| r.reachability).collect();
+        assert_eq!(reachability, ["Not reachable", "Online", "Online", "Online", "Never reported", "Online"]);
         assert!(!serde_json::to_string(&rows).unwrap().contains("privateField"));
     }
 

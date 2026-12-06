@@ -22,6 +22,15 @@ test('decodes the fleet and its screens', () => {
   assert.deepEqual(model.headline(data), { lead: '2 of 4', rest: 'screens playing' });
 });
 
+test('only screens that are known idle make an idle fleet', () => {
+  const fleetOf = (...statuses) => resolve([
+    { ...fleet, counts: '0 0 0 2 0' },
+    ...statuses.map((health, i) => ({ kind: 'screen', screen: `Screen ${i}`, state: 'idle', health })),
+  ]).data;
+  assert.deepEqual(model.headline(fleetOf('Idle', 'Idle')), { lead: 'All 2', rest: 'screens idle' });
+  assert.deepEqual(model.headline(fleetOf('Idle', 'Waiting for status')), { lead: '0 of 2', rest: 'screens playing' });
+});
+
 test('an unreadable record never breaks the board', () => {
   const { data } = resolve([{ ...fleet, counts: 'x', history: '1 2' }, { kind: 'screen', state: 'new', history: 'abc', contact: '?' }]);
   assert.equal(data.total, 0);

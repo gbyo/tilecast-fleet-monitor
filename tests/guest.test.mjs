@@ -71,11 +71,11 @@ test('pages through activity and creates the wallboard on the first run', () => 
   const created = fixture.calls.at(-1).input;
   const rows = JSON.parse(created.dataSourceConfiguration).records;
   assert.deepEqual(rows[0], {
-    kind: 'fleet', screen: 'All screens', state: 'ok', health: '1 of 2 playing', presentation: '',
+    kind: 'fleet', screen: 'All screens', state: 'ok', reachability: '', health: '1 of 2 playing', presentation: '',
     contact: '2026-12-06T05:00:00Z', history: Array(24).fill('1').join(' ').replace(/1$/, '2'), counts: '1 0 1 0 1',
   });
   assert.deepEqual(rows[1], {
-    kind: 'screen', screen: 'Hall', state: 'offline', health: 'Offline', presentation: '',
+    kind: 'screen', screen: 'Hall', state: 'offline', reachability: 'Not reachable', health: 'Offline', presentation: '',
     contact: '2026-12-06T04:59:00Z', history: '0'.repeat(24), counts: '',
   });
   assert.equal(rows[2].presentation, 'Operations');

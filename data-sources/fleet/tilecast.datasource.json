@@ -33,6 +33,12 @@
             "maxLength": 16
           },
           {
+            "key": "reachability",
+            "label": "Reachability",
+            "control": "text",
+            "maxLength": 16
+          },
+          {
             "key": "health",
             "label": "Status",
             "control": "text",
@@ -85,6 +91,11 @@
       {
         "key": "state",
         "label": "State",
+        "type": "text"
+      },
+      {
+        "key": "reachability",
+        "label": "Reachability",
         "type": "text"
       },
       {
