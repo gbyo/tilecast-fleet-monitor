@@ -55,10 +55,10 @@ scripts/host-test.sh
 
 - `guest/` is the background job. It reads Activity and publishes one record for the fleet and one for each screen.
 - `wallboard/` is the widget that draws those records. `npm run preview` opens it in a browser with example fleets.
-- `widgets/board/runtime/index.js` and `runtime/fleet_monitor.wasm` are build output. CI checks that they match the source.
+- `widgets/board/runtime/index.js` and `runtime/fleet_monitor.wasm` are generated locally and in CI, not committed. The build packages them into the OCI artifact.
 - `store/` is the artwork for the Tilecast Marketplace.
 
-To publish a version, change `packageVersion` in `tilecast.package.json`, build, commit, and push the tag `v<packageVersion>`. Then update the listing in Tilecast's `marketplace/catalog.json`.
+To publish a version, change `packageVersion` in `tilecast.package.json`, commit the source and lockfiles, and push the tag `v<packageVersion>`. CI builds, tests, packs, and publishes the OCI artifact with build provenance. Then update the listing in Tilecast's `marketplace/catalog.json`.
 
 ## License
 

@@ -37,8 +37,9 @@ jobs:
           node-version: 22
       - run: npm ci
       - run: npm run typecheck
+      - name: Require source-only checkout
+        run: test -z "$(git ls-files -- runtime/fleet_monitor.wasm widgets/board/runtime/index.js)"
       - run: scripts/build.sh
-      - run: git diff --exit-code -- runtime/fleet_monitor.wasm widgets/board/runtime/index.js
       - run: npm test
       - run: scripts/host-test.sh
         env:
