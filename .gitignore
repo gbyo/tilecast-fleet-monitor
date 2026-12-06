@@ -3,3 +3,5 @@
 /guest/target/
 /.tilecast-sdk
 node_modules/
+/runtime/fleet_monitor.wasm
+/widgets/board/runtime/index.js
