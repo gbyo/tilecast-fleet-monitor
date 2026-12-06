@@ -32,12 +32,14 @@ jobs:
       - run: cargo fmt --manifest-path guest/Cargo.toml --check
       - run: cargo clippy --manifest-path guest/Cargo.toml --locked --target wasm32-unknown-unknown -- -D warnings
       - run: cargo test --manifest-path guest/Cargo.toml --locked
-      - run: scripts/build.sh
-      - run: git diff --exit-code -- runtime/fleet_monitor.wasm
       - uses: actions/setup-node@v7
         with:
           node-version: 22
-      - run: node --test tests/guest.test.mjs
+      - run: npm ci
+      - run: npm run typecheck
+      - run: scripts/build.sh
+      - run: git diff --exit-code -- runtime/fleet_monitor.wasm widgets/board/runtime/index.js
+      - run: npm test
       - run: scripts/host-test.sh
         env:
           TEST_DATABASE_URL: postgres://postgres:postgres@localhost:5432/postgres?sslmode=disable

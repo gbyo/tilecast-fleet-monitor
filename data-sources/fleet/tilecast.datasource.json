@@ -3,7 +3,7 @@
   "id": "fleet",
   "version": 1,
   "name": "Fleet status",
-  "description": "A bounded snapshot of the measured screen fleet, with the most actionable screens first.",
+  "description": "Each screen's status and its playback in the last 24 hours.",
   "category": "Structured",
   "icon": "table",
   "configurationSchema": {
@@ -12,52 +12,55 @@
         "key": "records",
         "label": "Fleet status",
         "control": "repeating_group",
-        "maximumItems": 12,
+        "maximumItems": 100,
         "itemFields": [
+          {
+            "key": "kind",
+            "label": "Kind",
+            "control": "text",
+            "maxLength": 8
+          },
           {
             "key": "screen",
             "label": "Screen",
             "control": "text",
-            "required": true,
-            "minLength": 1,
-            "maxLength": 80,
-            "default": "—"
+            "maxLength": 60
           },
           {
-            "key": "reachability",
-            "label": "Reachability",
+            "key": "state",
+            "label": "State",
             "control": "text",
-            "required": true,
-            "minLength": 1,
-            "maxLength": 60,
-            "default": "—"
+            "maxLength": 16
           },
           {
             "key": "health",
-            "label": "Playback health",
+            "label": "Status",
             "control": "text",
-            "required": true,
-            "minLength": 1,
-            "maxLength": 120,
-            "default": "—"
+            "maxLength": 40
           },
           {
             "key": "presentation",
             "label": "Presentation",
             "control": "text",
-            "required": true,
-            "minLength": 1,
-            "maxLength": 100,
-            "default": "—"
+            "maxLength": 60
           },
           {
             "key": "contact",
-            "label": "Last contact (UTC)",
+            "label": "Last contact",
             "control": "text",
-            "required": true,
-            "minLength": 1,
-            "maxLength": 40,
-            "default": "—"
+            "maxLength": 40
+          },
+          {
+            "key": "history",
+            "label": "History",
+            "control": "text",
+            "maxLength": 200
+          },
+          {
+            "key": "counts",
+            "label": "Counts",
+            "control": "text",
+            "maxLength": 60
           }
         ]
       }
@@ -70,38 +73,51 @@
     "kind": "records",
     "fields": [
       {
-        "key": "screen",
-        "label": "Screen",
-        "type": "text",
-        "required": true
+        "key": "kind",
+        "label": "Kind",
+        "type": "text"
       },
       {
-        "key": "reachability",
-        "label": "Reachability",
-        "type": "text",
-        "required": true
+        "key": "screen",
+        "label": "Screen",
+        "type": "text"
+      },
+      {
+        "key": "state",
+        "label": "State",
+        "type": "text"
       },
       {
         "key": "health",
-        "label": "Playback health",
-        "type": "text",
-        "required": true
+        "label": "Status",
+        "type": "text"
       },
       {
         "key": "presentation",
         "label": "Presentation",
-        "type": "text",
-        "required": true
+        "type": "text"
       },
       {
         "key": "contact",
-        "label": "Last contact (UTC)",
-        "type": "text",
-        "required": true
+        "label": "Last contact",
+        "type": "text"
+      },
+      {
+        "key": "history",
+        "label": "History",
+        "type": "text"
+      },
+      {
+        "key": "counts",
+        "label": "Counts",
+        "type": "text"
       }
     ]
   },
   "adapterId": "manual_records",
   "refreshBehavior": "manual",
-  "deprecation": {}
+  "deprecation": {
+    "deprecated": true,
+    "note": "Fleet Monitor manages this data source."
+  }
 }

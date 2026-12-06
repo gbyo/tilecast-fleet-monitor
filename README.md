@@ -1,63 +1,65 @@
 # Fleet Monitor for Tilecast
 
-A first-party-style, independent Tilecast 1.6+ package for a trusted operations display. It shows fleet-wide screen reachability, playback health, the last reported presentation and contact time, using Tilecast's built-in Table widget.
+A wallboard that shows how every screen in your Tilecast installation is doing.
 
-## What it does
+![9 of 12 screens are playing. One is offline and one has a playback error. A timeline shows each screen's last 24 hours.](store/01-wallboard.webp)
 
-- Refreshes automatically every five minutes, the minimum regular background job interval in Tilecast 1.6.
-- Summarizes the entire scanned **measured fleet** (enabled, non-archived, enrolled screens with a live device credential). Unpaired, disabled and archived screens are not in this population.
-- Shows up to eleven screen rows, with offline, impaired and unmeasured screens ahead of healthy ones. The first row shows fleet totals, coverage and a UTC snapshot time.
-- Uses the host's actual Activity classification. Online is reachability, not proof of healthy playback. An unreachable screen never claims to have a currently playing presentation.
-- Clearly identifies partial scans (at most 20 cursor pages of up to 100 records, with a 15-second scan budget), and publishes an unavailable state when a read fails but the writer is still available.
+It shows:
 
-The snapshot's requested cache expiration is 15 minutes. Tilecast 1.6 manual-record managed presentations do **not** enforce this expiration when building Player manifests; an offline Player or unavailable Server can continue to show the last snapshot. Always check the visible UTC snapshot time. This is an informational operations display, not a safety-critical alerting system.
+- how many screens are playing
+- the screens that need attention, and what is wrong
+- how many screens played during the last 24 hours
+- when each screen played, and what it plays now
 
-## Install after the first verified release
+Fleet Monitor needs Tilecast 1.6 or later.
 
-1. In Tilecast Studio's Extensions area, choose custom package installation.
-2. Enter `https://github.com/gbyo/tilecast-fleet-monitor` and review the two service grants.
-3. Install and wait for the first background refresh.
-4. In a screen's default content picker or a Display Group's Presentation field, select **Fleet Monitor** under **From extension packages**.
-5. If Content Review is enabled, have a reviewer approve the managed playlist before assignment.
+## Install
 
-The package needs no settings or external account. It uses a managed data source, native Table widget, and managed playlist; it does not inject custom HTML into Players. Native table playback on specific devices must still be qualified.
+1. In Tilecast Studio, open **Plugins** and find **Fleet Monitor** under **Explore**.
+2. Review what it can read and install it.
+3. Wait about five minutes for the first update.
+4. Assign **Fleet Monitor** to a screen or Display Group. It is under **From extension packages**. If Content Review is on, a reviewer must approve it first.
 
-### Privacy
+The board shows screen and playlist names from the whole installation, whatever screens the person who installed it can see. Use it on screens for staff.
 
-The background Activity read covers the installation, not the installing operator's screen scope. The wallboard exposes screen names, health and presentation names. Assign it only to trusted staff displays, not public signage. The guest never publishes screen IDs, IP addresses, device credentials, diagnostic payloads, or the raw service response. It has no outbound HTTP, storage, secrets, device command, or custom Player runtime grants.
+### Update from 0.1
 
-The package cannot change any screen, schedule or authored presentation. Removal uses Tilecast's normal managed playlist protections; unassign the wallboard before removing the package.
+Version 0.1 showed a table, and an update keeps the table. To get the new board, take Fleet Monitor off your screens, remove it, and install it again.
+
+## How it works
+
+The board updates every five minutes. If an update is more than 15 minutes old, the board says so.
+
+A screen counts as playing, offline, or in need of attention by the same rules as **Activity** in Studio. Screens that are disabled, archived, or not paired are left out. A screen that has nothing to play is idle, which is not a problem.
+
+The timeline comes from proof of play. A red bar starts when Tilecast last heard from a screen that is offline.
+
+Up to 20 screens fit on one page of a landscape screen, and 26 on a portrait screen. A larger fleet changes pages every 12 seconds, with the screens that need attention first. The board lists up to 99 screens. Its totals and graph count up to 2,000.
+
+Fleet Monitor reads Activity and updates its own data source, widget, and playlist. It has no access to the network, package storage, or secrets. It never publishes screen IDs, IP addresses, or diagnostics.
 
 ## Development
 
-Tilecast 1.6.0 SDK revision: `9b4d72986844f4e918ceacabd9619ad29f95a4c3`.
-
-Requires Git, Go (matching the pinned SDK's Server go.mod), Rust via rustup, and Node.js 22+ for the Wasm ABI smoke tests. PostgreSQL 17 (Docker Compose or an existing test database) is needed for the real install path test.
+You need Git, Go, Rust through rustup, and Node.js 22 or later. The install test also needs PostgreSQL 17.
 
 ```sh
 scripts/sdk.sh
-cargo fmt --manifest-path guest/Cargo.toml --check
-cargo test --manifest-path guest/Cargo.toml --locked
-cargo clippy --manifest-path guest/Cargo.toml --locked --target wasm32-unknown-unknown -- -D warnings
+npm ci
 scripts/build.sh
-node --test tests/guest.test.mjs
+cargo test --manifest-path guest/Cargo.toml --locked
+npm run typecheck
+npm test
 docker compose up -d
 scripts/host-test.sh
 ```
 
-The build compiles the guest, validates the package with Tilecast's packing tool, and writes an OCI layout and digest under `build/`. The checked-in WASM is included for inspection; builds replace it from locked sources. The host test uses the SDK's real public-package install pipeline with test doubles for upstream GitHub, OCI and provenance endpoints. The separate Wasm test invokes the actual guest with fake service responses to verify first publication, refresh, cursor use and errors.
+- `guest/` is the background job. It reads Activity and publishes one record for the fleet and one for each screen.
+- `wallboard/` is the widget that draws those records. `npm run preview` opens it in a browser with example fleets.
+- `widgets/board/runtime/index.js` and `runtime/fleet_monitor.wasm` are build output. CI checks that they match the source.
+- `store/` is the artwork for the Tilecast Marketplace.
 
-### Release qualification
-
-Require green CI before pushing a release tag. After the signed release is published, qualify the package on a 1.6 Server before announcing it or adding it to Marketplace:
-
-- Install with the final signed release artifact, first job creates the playlist, and assign it to a screen and a Display Group.
-- Confirm healthy, offline, impaired, not-yet-reporting and playback-not-expected states agree with Studio Activity; confirm a presentation name is not shown for an unreachable device.
-- Confirm refresh preserves the managed playlist ID, updating content without editing assignment; verify visible snapshot time on a disconnected Player.
-- Verify table readability on at least one actual Player. Verify removal is blocked while assigned, succeeds after unassignment, and removes managed content.
-
-The `release.yml` workflow follows Tilecast's package starter: tag version must match the manifest, locked build and Wasm tests run, OCI artifact is pushed to GHCR, provenance is attested, and the GitHub release is published last. Ensure the GHCR package is publicly readable for custom installation. Never replace an existing version digest. Marketplace listing is a separate step after verified installation.
+To publish a version, change `packageVersion` in `tilecast.package.json`, build, commit, and push the tag `v<packageVersion>`. Then update the listing in Tilecast's `marketplace/catalog.json`.
 
 ## License
 
-Apache-2.0.
+Apache-2.0. [Third-party notices](THIRD_PARTY_NOTICES.md).

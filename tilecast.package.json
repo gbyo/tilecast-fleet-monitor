@@ -1,9 +1,9 @@
 {
   "apiVersion": 5,
   "packageId": "gbyo.fleet-monitor",
-  "packageVersion": "0.1.0",
+  "packageVersion": "0.2.0",
   "name": "Fleet Monitor",
-  "description": "An operations wallboard showing Tilecast fleet reachability, playback health, and current presentations.",
+  "description": "See every screen on one wallboard: what is playing, what needs attention, and the last 24 hours.",
   "publisher": {
     "id": "gbyo",
     "name": "Tilecast"
@@ -20,6 +20,10 @@
     {
       "type": "dataSource",
       "path": "./data-sources/fleet"
+    },
+    {
+      "type": "widget",
+      "path": "./widgets/board"
     }
   ],
   "runtime": {
