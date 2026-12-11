@@ -13,8 +13,8 @@ const decode = new TextDecoder();
 const activity = 'activity.read@1/screens.current';
 const summary = 'activity.read@1/proof.summary';
 const hours = Array(24).fill(summary);
-const update = 'managed-presentations.manage@1/update-data';
-const ensure = 'managed-presentations.manage@1/ensure';
+const revision = 'feeds.publish@1/revision';
+const publish = 'feeds.publish@1/publish';
 const report = (id, name, health, healthReason, online) => ({
   screenId: id,
   screenName: name,
@@ -54,22 +54,33 @@ test('guest imports only read/write service bridge and host clock; grants are mi
   assert.deepEqual(WebAssembly.Module.imports(module).map(i => i.module + '.' + i.name).sort(),
     ['tilecast.call_v1', 'tilecast.now_ms']);
   assert.deepEqual(manifest.capabilities.services.map(s => s.id).sort(),
-    ['activity.read', 'managed-presentations.manage']);
+    ['activity.read', 'feeds.publish']);
+  assert.deepEqual(manifest.feeds.map(f => f.id), ['fleet']);
+  assert.deepEqual(manifest.migrations.managedPresentation,
+    { dataSource: manifest.packageId + '.fleet', feed: 'fleet', fromVersions: '<0.3.0' });
 });
 
-test('pages through activity and creates the wallboard on the first run', () => {
+// The feed record values, in board order.
+const published = (call) => call.input.records.map(record => record.values);
+
+
+test('pages through activity and publishes the fleet over the revision it read first', () => {
   const fixture = host((op, input) => {
+    if (op === revision) return ok({ revision: 4 });
     if (op === activity && !input.cursor) return ok({ items: [report('private-1', 'Lobby', 'healthy', 'playing', true)], nextCursor: 'opaque' });
     if (op === activity && input.cursor === 'opaque') return ok({ items: [report('private-2', 'Hall', 'offline', 'heartbeat_grace_exceeded', false)] });
     if (op === summary) return ok({ items: [{ key: 'private-1', label: 'Lobby', confirmedScreenPlaybackMs: 3_600_000 }] });
-    if (op === update) return fail('conflict');
-    if (op === ensure) return ok({ dataSourceId: 'source', playlistId: 'playlist', widgetId: 'widget' });
+    if (op === publish) return ok({ revision: 5, records: input.records.length });
     throw new Error('Unexpected operation ' + op);
   });
   assert.equal(fixture.run(), 0);
-  assert.deepEqual(fixture.calls.map(c => c.op), [activity, activity, ...hours, update, ensure]);
-  const created = fixture.calls.at(-1).input;
-  const rows = JSON.parse(created.dataSourceConfiguration).records;
+  assert.deepEqual(fixture.calls.map(c => c.op), [revision, activity, activity, ...hours, publish]);
+  const call = fixture.calls.at(-1);
+  assert.equal(call.input.feed, 'fleet');
+  assert.equal(call.input.replaces, 4);
+  assert.equal(call.input.validUntil, '2026-12-06T06:00:00Z');
+  assert.deepEqual(call.input.records.map(record => record.id), ['fleet', 'screen-01', 'screen-02']);
+  const rows = published(call);
   assert.deepEqual(rows[0], {
     kind: 'fleet', screen: 'All screens', state: 'ok', reachability: '', health: '1 of 2 playing', presentation: '',
     contact: '2026-12-06T05:00:00Z', history: Array(24).fill('1').join(' ').replace(/1$/, '2'), counts: '1 0 1 0 1',
@@ -80,62 +91,65 @@ test('pages through activity and creates the wallboard on the first run', () => 
   });
   assert.equal(rows[2].presentation, 'Operations');
   assert.equal(rows[2].history, '9'.repeat(24));
-  assert.equal(created.dataSourceProvider, manifest.packageId + '.fleet');
-  assert.equal(created.widgetProvider, manifest.packageId + '.board');
-  assert.equal(created.widgetConfiguration, '{}');
-  assert.equal(created.cacheExpiresAt, '2026-12-06T05:15:00Z');
-  assert.doesNotMatch(JSON.stringify(rows), /private-|192\.0\.2\.1/);
+  // Every field the feed declares, and no other.
+  assert.deepEqual(Object.keys(rows[0]).sort(), manifest.feeds[0].fields.map(f => f.key).sort());
+  assert.doesNotMatch(JSON.stringify(call.input), /private-|192\.0\.2\.1/);
 });
 
-test('subsequent runs update rather than create, including an empty fleet', () => {
-  const fixture = host(op => op === update ? ok({ updated: true }) : ok({ items: [] }));
+test('an empty fleet publishes the fleet record, and a newer publication wins', () => {
+  const fixture = host(op => op === revision ? ok({ revision: 0 })
+    : op === publish ? fail('revision_conflict') : ok({ items: [] }));
   assert.equal(fixture.run(), 0);
-  assert.deepEqual(fixture.calls.map(c => c.op), [activity, ...hours, update]);
-  const records = JSON.parse(fixture.calls.at(-1).input.configuration).records;
+  assert.deepEqual(fixture.calls.map(c => c.op), [revision, activity, ...hours, publish]);
+  const records = published(fixture.calls.at(-1));
   assert.equal(records.length, 1);
   assert.equal(records[0].counts, '0 0 0 0 0');
 });
 
-test('a fleet larger than the board still fits one service call', () => {
+test('a fleet larger than the board still fits one publication', () => {
   const screens = Array.from({ length: 100 }, (_, i) => report(String(i), `North Hall display ${i}`, 'healthy', 'playing', true));
   const fixture = host((op, input) => {
-    if (op === update) return ok({ updated: true });
+    if (op === revision) return ok({ revision: 1 });
+    if (op === publish) return ok({ revision: 2, records: input.records.length });
     if (op === summary) return ok({ items: screens.map(s => ({ key: s.screenId, confirmedScreenPlaybackMs: 3_600_000 })) });
     const page = Number(input.cursor ?? 0);
     return ok({ items: screens.map(s => ({ ...s, screenId: `${page}-${s.screenId}` })), ...(page < 3 ? { nextCursor: String(page + 1) } : {}) });
   });
   assert.equal(fixture.run(), 0);
   const { input } = fixture.calls.at(-1);
-  assert.ok(JSON.stringify(input).length <= 32 * 1024);
-  const records = JSON.parse(input.configuration).records;
+  assert.ok(JSON.stringify(input).length <= 640 * 1024);
+  const records = published(fixture.calls.at(-1));
   assert.equal(records.length, 100);
   assert.equal(records[0].counts, '0 0 400 0 400');
 });
 
 test('without history the board still says what plays now', () => {
   const fixture = host(op => op === summary ? fail('unavailable')
-    : op === update ? ok({ updated: true })
-      : ok({ items: [report('1', 'Lobby', 'healthy', 'playing', true)] }));
+    : op === revision ? ok({ revision: 1 })
+      : op === publish ? ok({ revision: 2, records: 2 })
+        : ok({ items: [report('1', 'Lobby', 'healthy', 'playing', true)] }));
   assert.equal(fixture.run(), 0);
-  const records = JSON.parse(fixture.calls.at(-1).input.configuration).records;
+  const records = published(fixture.calls.at(-1));
   assert.equal(records.length, 2);
   assert.ok(records.every(record => record.history === ''));
 });
 
 test('read failure replaces old status with unavailable and fails the job', () => {
-  const fixture = host(op => op === activity ? fail('unavailable') : ok({ updated: true }));
+  const fixture = host(op => op === activity ? fail('unavailable')
+    : op === revision ? ok({ revision: 1 }) : ok({ revision: 2, records: 1 }));
   assert.equal(fixture.run(), -1);
-  assert.deepEqual(fixture.calls.map(c => c.op), [activity, update]);
-  const records = JSON.parse(fixture.calls[1].input.configuration).records;
+  assert.deepEqual(fixture.calls.map(c => c.op), [revision, activity, publish]);
+  const records = published(fixture.calls[2]);
   assert.equal(records.length, 1);
   assert.equal(records[0].state, 'unavailable');
 });
 
-test('unexpected job or denied managed write fails closed', () => {
+test('unexpected job or denied publication fails closed', () => {
   const unexpected = host(() => { throw new Error('unexpected service call'); });
   assert.equal(unexpected.run('anything-else'), -1);
   assert.equal(unexpected.calls.length, 0);
-  const denied = host(op => op === update ? fail('forbidden') : ok({ items: [] }));
+  const denied = host(op => op === revision ? ok({ revision: 1 })
+    : op === publish ? fail('forbidden') : ok({ items: [] }));
   assert.equal(denied.run(), -1);
-  assert.equal(denied.calls.at(-1).op, update);
+  assert.equal(denied.calls.at(-1).op, publish);
 });

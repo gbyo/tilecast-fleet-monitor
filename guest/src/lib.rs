@@ -1,18 +1,19 @@
 //! Fleet Monitor reads only the safe, installation-wide Activity view and
-//! writes only the package's own managed presentation. No network or secrets.
+//! publishes only its own feed. No network or secrets.
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use std::collections::{HashMap, HashSet};
-use tilecast_package_guest::{CallError, activity, host_io, managed};
-use time::{Duration, OffsetDateTime, format_description::well_known::Rfc3339};
+use tilecast_package_guest::{CallError, activity, feeds, host_io};
+use time::{OffsetDateTime, format_description::well_known::Rfc3339};
 
-const DATA_SOURCE: &str = "gbyo.fleet-monitor.fleet";
-const WIDGET: &str = "gbyo.fleet-monitor.board";
-/// A Data Source holds 100 records. One describes the fleet.
+/// The feed the manifest declares. It has the ID of the Data Source that
+/// versions before 0.3.0 wrote, which it takes over on update.
+const FEED: &str = "fleet";
+/// The board lists this many screens. One more record describes the fleet.
 const SCREEN_LIMIT: usize = 99;
-/// One service call carries 32 KiB. The records travel in it as a JSON string,
-/// with about 1 KiB of other fields.
-const RECORD_BYTES: usize = 30 * 1024;
+/// How long a publication stays valid. The board says it is out of date
+/// after 15 minutes, and a Player stops showing it after an hour.
+const VALID_SECONDS: u32 = 60 * 60;
 const PAGE_LIMIT: usize = 100;
 const HISTORY_PAGE_LIMIT: usize = 250;
 const MAX_PAGES: usize = 20;
@@ -76,8 +77,7 @@ type History = Vec<HashMap<String, i64>>;
 
 /// One record. The wallboard reads all of it; wallboard/model.ts has the other
 /// side. A wallboard that 0.1.0 created is a table of `screen`, `reachability`,
-/// `health`, `presentation` and `contact`. Tilecast shows a field that is missing as
-/// "<nil>", so every record has every field.
+/// `health`, `presentation` and `contact`, so every record has every field.
 #[derive(Debug, Default, Serialize, PartialEq, Eq)]
 struct Row {
     kind: &'static str,
@@ -224,7 +224,6 @@ fn rows(mut screens: Vec<Screen>, complete: bool, history: Option<&History>, che
         counts: format!("{} {} {} {} {now_playing}", counts[0], counts[1], counts[2], counts[3]),
         ..Row::default()
     }];
-    let mut bytes = encoded(&result[0]);
     for (index, screen) in screens.iter().take(SCREEN_LIMIT).enumerate() {
         let name = text(&screen.screen_name, 60);
         let row = Row {
@@ -242,10 +241,6 @@ fn rows(mut screens: Vec<Screen>, complete: bool, history: Option<&History>, che
             history: played.as_ref().map(|p| digits(&p[index])).unwrap_or_default(),
             ..Row::default()
         };
-        bytes += encoded(&row);
-        if bytes > RECORD_BYTES {
-            break;
-        }
         result.push(row);
     }
     result
@@ -261,12 +256,6 @@ fn digits(played: &[i64]) -> String {
             char::from(b'0' + if seconds > 0 { ninths.clamp(1, 9) as u8 } else { 0 })
         })
         .collect()
-}
-
-/// The bytes a row takes as JSON in a JSON string, with its separator.
-fn encoded(row: &Row) -> usize {
-    let json = serde_json::to_string(row).expect("a row is JSON");
-    serde_json::to_string(&json).expect("a string is JSON").len()
 }
 
 fn scan<F, N>(mut read: F, mut now: N, started: u64) -> Result<(Vec<Screen>, bool), CallError>
@@ -342,19 +331,22 @@ fn read<T: for<'de> Deserialize<'de>>(operation: &str, input: &Value) -> Result<
 }
 
 fn refresh() -> Result<(), CallError> {
+    // Read the revision before the data, so that a slow run never replaces
+    // the publication of a newer one.
+    let replaces = feeds::revision(FEED)?;
     let started = host_io::wall_now_ms();
     let checked = OffsetDateTime::from_unix_timestamp((started / 1000) as i64).map_err(|_| CallError::Envelope)?;
     match scan(|input| read(activity::SCREENS_CURRENT, input), host_io::wall_now_ms, started) {
         Ok((screens, complete)) => {
             let history =
                 read_history(|input| read(activity::PROOF_SUMMARY, input), host_io::wall_now_ms, started, checked);
-            publish(&rows(screens, complete, history.as_ref(), checked), checked)
+            publish(replaces, &rows(screens, complete, history.as_ref(), checked))
         }
         Err(error) => {
-            // If the read failed but the managed writer is still available,
-            // replace the old snapshot with a clearly unavailable state.
-            // Still return the read failure so the host records the failed job.
+            // Replace the old snapshot with a clearly unavailable state, and
+            // still return the read failure so the host records the failed job.
             let _ = publish(
+                replaces,
                 &[Row {
                     kind: "fleet",
                     screen: "All screens".into(),
@@ -363,39 +355,39 @@ fn refresh() -> Result<(), CallError> {
                     contact: timestamp(checked),
                     ..Row::default()
                 }],
-                checked,
             );
             Err(error)
         }
     }
 }
 
-fn publish(rows: &[Row], checked: OffsetDateTime) -> Result<(), CallError> {
-    let configuration = json!({"records": rows}).to_string();
-    // Tilecast derives what Players receive from the configuration.
-    let cached_payload = json!({"records": []}).to_string();
-    let expires = timestamp(checked + Duration::minutes(15));
-    match managed::update_data(&managed::UpdateDataInput {
-        configuration: configuration.clone(),
-        cached_payload: cached_payload.clone(),
-        cache_category: "fleet_monitor".into(),
-        cache_expires_at: expires.clone(),
-    }) {
-        Ok(_) => Ok(()),
-        Err(CallError::Domain(error)) if error.code == "conflict" => managed::ensure(&managed::EnsureInput {
-            name: "Fleet Monitor".into(),
-            description: "Every screen’s status and the last 24 hours of playback. Anyone who can see the screen can read your screen and playlist names."
-                .into(),
-            data_source_provider: DATA_SOURCE.into(),
-            data_source_configuration: configuration,
-            cached_payload,
-            cache_category: "fleet_monitor".into(),
-            cache_expires_at: expires,
-            widget_provider: WIDGET.into(),
-            widget_configuration: "{}".into(),
+/// The feed records of the rows. The fleet is "fleet" and each screen is its
+/// place on the board, so no record names a screen ID.
+fn records(rows: &[Row]) -> Vec<feeds::Record> {
+    let mut screen = 0;
+    rows.iter()
+        .map(|row| {
+            let id = if row.kind == "fleet" {
+                "fleet".to_string()
+            } else {
+                screen += 1;
+                format!("screen-{screen:02}")
+            };
+            let mut record = feeds::Record::new(id);
+            if let Ok(Value::Object(values)) = serde_json::to_value(row) {
+                record.values = values;
+            }
+            record
         })
-        .map(|_| ()),
-        Err(error) => Err(error),
+        .collect()
+}
+
+/// Publishes every row. A publication that another run preceded answers a
+/// conflict; the next refresh publishes again.
+fn publish(replaces: i64, rows: &[Row]) -> Result<(), CallError> {
+    match feeds::publish_replacing(FEED, replaces, &records(rows), VALID_SECONDS) {
+        Err(CallError::Domain(error)) if error.code == feeds::CONFLICT => Ok(()),
+        other => other.map(|_| ()),
     }
 }
 
@@ -462,7 +454,7 @@ mod tests {
     }
 
     #[test]
-    fn large_fleets_stay_inside_one_service_call() {
+    fn large_fleets_stay_inside_one_publication() {
         let fleet = |name: &str, count: usize| -> Vec<Screen> {
             (0..count).map(|i| screen(&i.to_string(), name, "healthy", "playing", true)).collect()
         };
@@ -470,11 +462,23 @@ mod tests {
         assert_eq!(many.len(), SCREEN_LIMIT + 1);
         assert_eq!(many[0].state, "partial");
         assert_eq!(many[0].counts, "0 0 500 0 500");
-        // Names that JSON escapes twice still fit.
+        // Names that JSON escapes still list every screen the board shows.
         let worst = rows(fleet(&"\"".repeat(80), 500), true, Some(&history("1", 3600)), noon());
-        assert!(worst.len() > 50);
-        let configuration = json!({"records": worst}).to_string();
-        assert!(serde_json::to_string(&configuration).unwrap().len() <= 31 * 1024);
+        assert_eq!(worst.len(), SCREEN_LIMIT + 1);
+        let input = serde_json::to_string(&json!({"records": records(&worst)})).unwrap();
+        assert!(input.len() <= feeds::MAX_PUBLISH_BYTES / 4);
+    }
+
+    #[test]
+    fn record_ids_are_places_on_the_board() {
+        let screens =
+            vec![screen("private-1", "A", "healthy", "playing", true), screen("private-2", "B", "offline", "", false)];
+        let published = records(&rows(screens, true, None, noon()));
+        let ids: Vec<&str> = published.iter().map(|record| record.id.as_str()).collect();
+        assert_eq!(ids, ["fleet", "screen-01", "screen-02"]);
+        assert_eq!(published[1].values["screen"], "B");
+        assert_eq!(published[1].values.len(), 9);
+        assert!(!serde_json::to_string(&published).unwrap().contains("private-"));
     }
 
     #[test]

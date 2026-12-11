@@ -1,7 +1,7 @@
 {
-  "apiVersion": 5,
+  "apiVersion": 6,
   "packageId": "gbyo.fleet-monitor",
-  "packageVersion": "0.2.0",
+  "packageVersion": "0.3.0",
   "name": "Fleet Monitor",
   "description": "See every screen on one wallboard: what is playing, what needs attention, and the last 24 hours.",
   "publisher": {
@@ -11,21 +11,89 @@
   "repository": "https://github.com/gbyo/tilecast-fleet-monitor",
   "license": "Apache-2.0",
   "tilecast": {
-    "version": ">=1.6.0 <2.0.0"
+    "version": ">=1.7.0 <2.0.0"
   },
   "distribution": {
     "oci": "ghcr.io/gbyo/tilecast-fleet-monitor"
   },
   "contributions": [
     {
-      "type": "dataSource",
-      "path": "./data-sources/fleet"
-    },
-    {
       "type": "widget",
       "path": "./widgets/board"
     }
   ],
+  "feeds": [
+    {
+      "id": "fleet",
+      "version": 1,
+      "title": "Fleet status",
+      "description": "One record for the fleet and one for each screen, with the last 24 hours of playback.",
+      "expectedRefreshSeconds": 300,
+      "fields": [
+        {
+          "key": "kind",
+          "label": "Kind",
+          "control": "text",
+          "maxLength": 8
+        },
+        {
+          "key": "screen",
+          "label": "Screen",
+          "control": "text",
+          "maxLength": 80
+        },
+        {
+          "key": "state",
+          "label": "State",
+          "control": "text",
+          "maxLength": 16
+        },
+        {
+          "key": "reachability",
+          "label": "Reachability",
+          "control": "text",
+          "maxLength": 60
+        },
+        {
+          "key": "health",
+          "label": "Status",
+          "control": "text",
+          "maxLength": 120
+        },
+        {
+          "key": "presentation",
+          "label": "Presentation",
+          "control": "text",
+          "maxLength": 100
+        },
+        {
+          "key": "contact",
+          "label": "Last contact",
+          "control": "text",
+          "maxLength": 40
+        },
+        {
+          "key": "history",
+          "label": "History",
+          "control": "text",
+          "maxLength": 200
+        },
+        {
+          "key": "counts",
+          "label": "Counts",
+          "control": "text",
+          "maxLength": 60
+        }
+      ]
+    }
+  ],
+  "migrations": {
+    "managedPresentation": {
+      "dataSource": "gbyo.fleet-monitor.fleet",
+      "feed": "fleet",
+      "fromVersions": "<0.3.0"
+    }
+  },
   "runtime": {
     "module": "./runtime/fleet_monitor.wasm"
   },
@@ -44,7 +112,7 @@
         "version": 1
       },
       {
-        "id": "managed-presentations.manage",
+        "id": "feeds.publish",
         "version": 1
       }
     ]

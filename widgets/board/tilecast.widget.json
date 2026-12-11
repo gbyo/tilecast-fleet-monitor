@@ -3,7 +3,7 @@
   "id": "board",
   "version": 1,
   "name": "Fleet Monitor",
-  "description": "The Fleet Monitor wallboard. Tilecast creates it when the package is installed.",
+  "description": "Every screen's status and the last 24 hours of playback, on one wallboard.",
   "category": "Information",
   "icon": "status",
   "runtime": "native",
@@ -23,7 +23,6 @@
   "presentationSchemaVersion": 1,
   "requiredCapabilities": { "layout.surface": 1 },
   "emptyStateBehavior": "text",
-  "deprecation": { "deprecated": true },
   "component": {
     "type": "gbyo.fleet-monitor.board",
     "version": 1,
