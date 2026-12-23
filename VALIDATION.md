@@ -1,7 +1,7 @@
 # Validation of 0.3.0
 
-Target: Tilecast 1.7.0, SDK revision 5ed56b775f8e94186b9b995fea4430ad0f2d7d37
-(gbyo/tilecast#2330, not yet merged).
+Target: Tilecast 1.7.0, SDK revision a02e994ecb399d32ac9c8b35ccbdb24dfc2e084e
+(Tilecast `main` on 2026-12-23, before the 1.7.0 release).
 
 Passed on macOS (Apple silicon):
 
@@ -10,4 +10,6 @@ Passed on macOS (Apple silicon):
 - Tilecast's package validator and packer, and its public install test against PostgreSQL, which also checks that installation creates the Fleet status feed.
 - `scripts/update-test.sh`: the 0.1.0 table and the 0.2.0 wallboard each update to this build through Tilecast's real verifier, installer, and host. The feed takes over the legacy records, the legacy Widget keeps its renderer, the new job publishes, and a rollback is refused.
 
-Not run: a Linux build, playback on a Player, Android WebView or WebView2, Studio's Create Widget flow with this package, and the signed release. Do not publish 0.3.0 before a Tilecast release includes gbyo/tilecast#2324, #2325, and #2330 and the package passes on that release.
+The **Check package** workflow runs the same checks on Linux for every change.
+
+Not run: playback on a Player, Android WebView or WebView2, Studio's Create Widget flow with this package, and the signed release. Do not publish 0.3.0 before Tilecast 1.7.0 is released and the package passes on that release. Tilecast 1.6 cannot read a version 6 manifest, so it refuses a repository whose latest release is 0.3.0.
