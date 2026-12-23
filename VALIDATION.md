@@ -12,4 +12,4 @@ Passed on macOS (Apple silicon):
 
 The **Check package** workflow runs the same checks on Linux for every change.
 
-Not run: playback on a Player, Android WebView or WebView2, Studio's Create Widget flow with this package, and the signed release. Do not publish 0.3.0 before Tilecast 1.7.0 is released and the package passes on that release. Tilecast 1.6 cannot read a version 6 manifest, so it refuses a repository whose latest release is 0.3.0.
+Not run: playback on a Player, Android WebView or WebView2, Studio's Create Widget flow with this package, and the signed release. 0.3.0 is published before Tilecast 1.7.0. Tilecast 1.6 cannot read a version 6 manifest, so installs and update checks that use the repository URL fail on 1.6 while 0.3.0 is the latest release. Marketplace installs use the version pinned in the listing. Run these checks again on the 1.7.0 release.
